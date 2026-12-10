@@ -76,7 +76,8 @@ def extract_properties(metadata: Dict[str, Any], key) -> Dict[str, Any]:
         or spatial.get("spatial_resolution")
         or spatial.get("resolution")
     )
-    dataset_key = key.removeprefix("metadata/rdls_").removesuffix(".json")
+    prefix = "metadata/rdls_" if key.startswith("metadata/rdls_") else "metadata/"
+    dataset_key = key.removeprefix(prefix).removesuffix(".json")
     entry = {
         "download_url": f"https://grma-data.s3.eu-west-2.amazonaws.com/datasets/{dataset_key}.zip",
         "metadata_url": f"https://grma-data.s3.eu-west-2.amazonaws.com/{key}",
