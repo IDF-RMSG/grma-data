@@ -165,6 +165,10 @@
       return value ? [String(value)] : [];
     }
 
+    function toTitleCase(str) {
+      return str.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+
     function populateFilter(id, values, getLabel = (value) => value) {
       const select = document.getElementById(id);
       const uniqueValues = [...new Set(values)].sort((a, b) =>
@@ -197,7 +201,7 @@
             items.flatMap((item) => asValues(item.license)),
             (license) => LICENSES[license] ?? license,
           );
-          populateFilter("spatialScaleFilter", items.flatMap((item) => asValues(item.spatial_scale)));
+          populateFilter("spatialScaleFilter", items.flatMap((item) => asValues(item.spatial_scale)), toTitleCase);
 
           items.forEach((item) => {
             const riskDataTypes = asValues(item.risk_data_type);
@@ -208,7 +212,7 @@
                     Project: ${item.project_name || "Not specified"}<br />
                     Creator: ${item.creator_name || "Not specified"}<br />
                     Type: ${riskDataTypes.map((rdt) => rdt.charAt(0).toUpperCase() + rdt.slice(1)).join(", ")}<br />
-                    Spatial scale: ${item.spatial_scale || "Not specified"}<br />
+                    Spatial scale: ${item.spatial_scale ? toTitleCase(item.spatial_scale) : "Not specified"}<br />
                     Format: ${(item.resources || [])
                 .map((res) => res.format)
                 .filter(
