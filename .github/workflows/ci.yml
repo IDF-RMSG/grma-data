@@ -6,41 +6,57 @@ on:
     - cron: '0 0 * * 1'
   workflow_dispatch:
 
+concurrency:
+  group: update-metadata-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   update-metadata:
     environment: Update Metadata Index from S3
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-      
+        with:
+          # The checks compare the branch with the one it will be merged into.
+          fetch-depth: 0
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.14'
+          python-version: '3.13'
           cache: 'pip'
           cache-dependency-path: python/requirements.txt
-      
+
       - name: Install dependencies
         run: pip install -r python/requirements.txt
-      
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: eu-west-2
-      
+
       - name: Create .env file
         run: |
           echo "AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}" >> python/.env
           echo "AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}" >> python/.env
           echo "BUCKET_NAME=grma-data" >> python/.env
-      
-      - name: Run metadata script
+
+      - name: Run metadata script & validate
         id: metadata
-        run: python python/import.py 2>&1 | tee metadata_log.txt
+        run: |
+          set -o pipefail
+          python python/import.py 2>&1 | tee metadata_log.txt
+
+      - name: Write validation summary
+        if: always()
+        run: |
+          echo "## Metadata validation" >> $GITHUB_STEP_SUMMARY
+          echo "Total entries processed: $(grep -c 'Processed:' metadata_log.txt)" >> $GITHUB_STEP_SUMMARY
+          echo "Validation completed."
 
       - name: Upload logs as artifact
         if: always()

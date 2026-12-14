@@ -1,1 +1,4 @@
 .env
+metadata_local.json
+metadata_log.txt
+__pycache__

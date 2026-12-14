@@ -1,69 +1,69 @@
 # GRMA Data Portal
 
-## Overview
-The **GRMA Data Portal** is a static website hosted on Amazon S3 that provides public access to datasets from GRMA projects. Dataset metadata follows the **Risk Data Library Standard (RDLS)** as required by the Terms of Reference (TOR). Users can browse, search, filter, and download dataset ZIPs and associated metadata.
+**Static website** on Amazon S3 serving public datasets under the **Risk Data Library Standard (RDLS)**. Dataset metadata follows RDLS as required by the Terms of Reference (TOR).
 
-The repository contains:
-* The static website for the portal
-* Python utilities for importing metadata from S3 and uploading the homepage
-* CI/CD workflows (GitHub Actions) that automate metadata indexing and deployment
+## Prerequisites
+- Python **3.13** (stable)
+- S3 bucket `grma-data` with versioning enabled
+- Credentials in `python/.env`:
 
+  ```text
+  AWS_ACCESS_KEY_ID=<your-key>
+  AWS_SECRET_ACCESS_KEY=<your-secret>
+  BUCKET_NAME=grma-data
+  ```
 
-## Guide on how to get set up using this repository
+## Setup
+```bash
+git clone https://github.com/lydiascarf/grma-data.git
+cd grma-data
+cd python
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/lydiascarf/grma-data.git
-   cd grma-data
-   ```
+## Upload new data
 
-2. **Set up a Python virtual environment** (inside `python/`)
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r python/requirements.txt
-   ```
+Datasets are uploaded, edited, or deleted by uploading, editing, or deleting files in the S3 bucket. CI catches these changes on a weekly basis and updates the live site.
 
-3. **Create `python/.env` file** (never commit — it is git‑ignored)
-   ```text
-   AWS_ACCESS_KEY_ID=<your-key>
-   AWS_SECRET_ACCESS_KEY=<your-secret>
-   AWS_DEFAULT_REGION=eu-west-2
-   BUCKET_NAME=grma-data
-   ```
+Be mindful of the following gotchas:
+- Only create/update the two directories/files; do **not** touch anything else.
+- Metadata and dataset filenames should be all lowercase (the import pipeline is case sensitive)
+- Be careful to use a dash following the `<risk_data_type>` filename component and underscores elsewhere in the filename
 
+| Item | Location | Format |
+|---|---|---|
+| Metadata (JSON) | `grma-data/metadata/rdls_<risk_data_type>-<iso3_country_code>_grma_<component>.json` | JSON file |
+| Data (ZIP) | `grma-data/datasets/<risk_data_type>-<iso3_country_code>_grma_<component>.zip` | ZIP archive |
 
-## Guide on how to upload new data
+**Filename components**
+- `<risk_data_type>` – abbreviated codeword (hzd, exp, lss, vln…)
+- `<iso3_country_code>` – ISO‑3166 three letters (e.g. `cri`, `mdg`)
+- `<component>` – dataset name (e.g. agriculture, flood, seismic)
 
-### Rules for filenames and paths
-* **Metadata file**: `rdls_<risk_data_type>-<iso3_country_code>_grma_<component>.json`, stored under `grma-data/metadata/` as a **JSON file**, e.g. `grma-data/metadata/rdls_exp-cri_grma_agriculture.json`
-* **Data folder**: `<risk_data_type>-<iso3_country_code>_grma_<component>/`, stored under `grma-data/datasets/` as a **ZIP archive**, e.g. `grma-data/datasets/exp-cri_grma_agriculture.zip`
-* **Abbreviated [Risk Data Type](https://docs.riskdatalibrary.org/en/stable/reference/codelists/#risk-data-type)** must appear in every dataset name (e.g. hzd, exp, lss, vln)
-* **[ISO‑3 country code](https://en.wikipedia.org/wiki/List_of_ISO_3166_country_codes)** must appear in every dataset name (e.g. `cri` = Costa Rica, `mdg` = Madagascar)
-* **One metadata file per dataset** — no nested folder structures inside S3
-* **No arbitrary filenames** — follow the pattern exactly
-* **Do not upload datasets without corresponding RDLS metadata**
+Example:
+```
+metadata/rdls_exp-cri_grma_agriculture.json
+datasets/exp-cri_grma_agriculture.zip
+```
 
-### Making sure your metadata files are valid
-* Create the metadata files using the [RDL Metadata Editor](https://gfdrr.github.io/CCDR-tools/_static/RDL_MDE.html) in order to generate them in the correct schema
+**Metadata file** – one JSON per dataset, can be generated using the [RDL Metadata Editor](https://gfdrr.github.io/CCDR-tools/_static/RDL_MDE.html) to guarantee that metadata is valid according to the [RDLS schema](https://docs.riskdatalibrary.org/en/stable/rdl/what/#the-rdls-schema)
 
-### Notes on how to — and how not — to make updates
-#### Version control for S3
-S3 versioning is enabled, so prior versions and deleted files will persist in case of edits made in error. This incurs storage costs per version, so be mindful if the number of datasets or the frequency of edits starts to increase. To restore or delete old/deleted versions, use the S3 Console (see [ documentation](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html))
+**Data folder** – ZIP holding resource objects
 
-#### How to add, edit, or delete datasets
-  * Make the changes you need to make in the S3 bucket in `grma-data/metadata/` and `grma-data/datasets/`
-  * Do not manually update any other files. The rest of the bucket is indirectly managed through GitHub Actions
-  * **Scheduled**: The metadata index will be re-generated automatically from the files stored in S3 every Monday at midnight UTC, as configured in `.github/workflows/ci.yml`
-  * **Manual** If you would like to update the live site in advance of this, you can manually trigger the import script via the **Run Workflow** button [here](https://github.com/lydiascarf/grma-data/actions/workflows/ci.yml)
-    * **No access to trigger?**: If you don’t have permission to run the workflow manually, [create an issue](https://github.com/lydiascarf/grma-data/issues/new) requesting access or a manual run; see [GitHub docs on workflow run permissions](https://docs.github.com/en/actions/managing-workflow-runs/managing-workflow-runs-and-re-runs)
-  * **Re‑enabling if disabled**: GitHub may periodically disable the workflow if it hasn't been triggered in a while. If the scheduled job stops or you get an e-mail saying it will stop, you can re-enable the workflow [here](https://github.com/lydiascarf/grma-data/actions/workflows/ci.yml)
+The [**Run metadata script & validate** step](https://github.com/lydiascarf/grma-data/actions/workflows/ci.yml) handles the import, writes logs, appends a markdown summary to `$GITHUB_STEP_SUMMARY`. Artifacts (`metadata-logs-<run_id>`) hold `metadata_log.txt` and are available on the workflow log page. On the linked page, you can also manually run this workflow if you don't want to wait until the end of the week. If you don't have access to the "Run workflow" button on this page, add an issue to this repository requesting the appropriate permissions.
 
+## Validating locally before import
+```bash
+cd python && .venv/bin/python import.py --dry-run
+```
+Writes `python/metadata_log.txt` and `python/metadata_local.json` (neither is committed). Inspect `metadata_log.txt`: each file gets a `Processed:` line; at the end you see validation results. **Exit code 0** = all checks passed; non‑zero = remaining errors/warnings. Re‑run until clean.
 
-## Guide on how to update the live site
+## Upload index.html
+The `python/upload.py` script uploads `index.html` to S3 when `index.html` changes (see `upload.yml`). On push to `main`, GitHub Actions triggers `upload.yml`, rebuilding the site. Never edit S3 files manually; the workflow manages them. After `index.html` is updated, the portal refreshes on the next bucket refresh (seconds–minutes).
 
-#### Workflow for updating the static site files
-  * Make pull requests against this repository's `main` branch
-  * Do not manually update files in the S3 bucket
-  * **On push** If changes are pushed to `main`, the workflow [upload.yml](https://github.com/lydiascarf/grma-data/actions/workflows/upload.yml) will be triggered, deploying the new site
-  * After `index.html` is updated, the portal reflects the new homepage the next time the bucket is refreshed (typically within seconds to a few minutes)
+## Troubleshooting common errors
+- **Case mismatch** (e.g. `hzd-mdg_grma_…` vs S3 object `hzd-MDG_grma_…`): rename S3 object to match exactly
+- **Separator mismatch** (hyphen vs underscore): filename component parts are opinionated about where to use underscores versus dashes; rename files accordingly
+- **Missing UI‑critical field** (`id`, `title`, …): fill the metadata JSON
