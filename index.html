@@ -214,11 +214,14 @@
                     Type: ${riskDataTypes.map((rdt) => rdt.charAt(0).toUpperCase() + rdt.slice(1)).join(", ")}<br />
                     Spatial scale: ${item.spatial_scale ? toTitleCase(item.spatial_scale) : "Not specified"}<br />
                     Format: ${(item.resources || [])
-                .map((res) => res.format)
+                .map((res) => res.format || res.media_type)
+                .filter(Boolean)
                 .filter(
                   (value, index, array) => array.indexOf(value) === index,
                 )
                 .join(", ")}<br />
+                  ${item.zip_size ? `Zip size: ${(item.zip_size / 1024 / 1024).toFixed(2)} MB<br />` : ""}
+                  ${item.zip_last_modified ? `Zip created: ${item.zip_last_modified.split(' ')[0].split('-').reverse().join('.')}<br />` : ""}
                   License: ${item.license ? `<a href="${item.license}">${LICENSES[item.license] ?? 'Link'}</a>` : "Not specified" }<br />
                   Description: ${item.description || "Not specified"}<br />
                   ${item.details ? "Details: " + item.details + "<br />" : ""}

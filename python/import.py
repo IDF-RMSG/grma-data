@@ -115,6 +115,20 @@ def find_s3_object(dataset_filename: str, dataset_key_map: Dict[str, str]) -> Op
     return None
 
 
+def fetch_zip_stats(bucket_name: str, dataset_key_map: Dict[str, str]) -> Dict[str, Tuple[int, str]]:
+    """Return {dataset_key: (size_bytes, last_modified)} for each .zip object."""
+    stats: Dict[str, Tuple[int, str]] = {}
+    s3_client = boto3.client("s3")
+    for dataset_key, zip_key in dataset_key_map.items():
+        try:
+            head = s3_client.head_object(Bucket=bucket_name, Key=zip_key)
+            last_modified = head["LastModified"].strftime("%Y-%m-%d %H:%M:%S")
+            stats[dataset_key] = (head["ContentLength"], last_modified)
+        except Exception:
+            pass
+    return stats
+
+
 def http_status(url: str) -> Optional[int]:
     """Return the HTTP status code for a HEAD request to url, or None on failure."""
     ctx = ssl.create_default_context()
@@ -495,6 +509,26 @@ def main() -> None:
         sys.exit(1)
 
     dataset_key_map = build_s3_key_map(bucket_name)
+
+    # Attach zip size and last-modified date to each dataset entry
+    zip_stats = fetch_zip_stats(bucket_name, dataset_key_map)
+    for entry in metadata_objects:
+        download_url = entry.get("download_url", "")
+        if "/datasets/" not in download_url:
+            continue
+        dataset_filename = download_url.split("/datasets/", 1)[1]
+        actual_key = find_s3_object(dataset_filename, dataset_key_map)
+        if actual_key is None:
+            logger.warning("No zip found for %s", dataset_filename)
+            continue
+        dataset_key = strip_zip(actual_key[len("datasets/"):]).lower()
+        if dataset_key in zip_stats:
+            size, last_modified = zip_stats[dataset_key]
+            entry["zip_size"] = size
+            entry["zip_last_modified"] = last_modified
+        else:
+            logger.warning("No zip stats found for %s", dataset_key)
+    logger.info("Fetched zip stats for %d/%d entries", len(zip_stats), len(dataset_key_map))
 
     if not args.dry_run:
         create_metadata_index(bucket_name, metadata_objects)
