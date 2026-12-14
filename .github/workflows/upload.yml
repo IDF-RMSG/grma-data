@@ -34,5 +34,32 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: eu-west-2
 
+      - name: Create .env file
+        run: |
+          echo "AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}" >> python/.env
+          echo "AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}" >> python/.env
+          echo "BUCKET_NAME=grma-data" >> python/.env
+
+      - name: Run metadata script & validate
+        id: metadata
+        run: |
+          set -o pipefail
+          python python/import.py 2>&1 | tee metadata_log.txt
+
+      - name: Write validation summary
+        if: always()
+        run: |
+          echo "## Metadata validation" >> $GITHUB_STEP_SUMMARY
+          echo "Total entries processed: $(grep -c 'Processed:' metadata_log.txt)" >> $GITHUB_STEP_SUMMARY
+          echo "Validation completed."
+
+      - name: Upload logs as artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: metadata-logs-${{ github.run_id }}
+          path: metadata_log.txt
+          retention-days: 30
+
       - name: Upload root index.html
         run: python python/upload.py
