@@ -52,7 +52,7 @@ datasets/exp-cri_grma_agriculture.zip
 
 **Data folder** – ZIP holding resource objects
 
-The [**Run metadata script & validate** step](https://github.com/lydiascarf/grma-data/actions/workflows/ci.yml) handles the import, writes logs, appends a markdown summary to `$GITHUB_STEP_SUMMARY`. Artifacts (`metadata-logs-<run_id>`) hold `metadata_log.txt` and are available on the workflow log page. On the linked page, you can also manually run this workflow if you don't want to wait until the end of the week. If you don't have access to the "Run workflow" button on this page, add an issue to this repository requesting the appropriate permissions.
+The [**Run metadata script & validate** step](https://github.com/idf-rmsg/grma-data/actions/workflows/ci.yml) handles the import, writes logs, appends a markdown summary to `$GITHUB_STEP_SUMMARY`. Artifacts (`metadata-logs-<run_id>`) hold `metadata_log.txt` and are available on the workflow log page. On the linked page, you can also manually run this workflow if you don't want to wait until the end of the week. If you don't have access to the "Run workflow" button on this page, add an issue to this repository requesting the appropriate permissions.
 
 ## Validating locally before import
 ```bash
