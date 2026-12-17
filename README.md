@@ -15,7 +15,7 @@
 
 ## Setup
 ```bash
-git clone https://github.com/lydiascarf/grma-data.git
+git clone https://github.com/idf-rmsg/grma-data.git
 cd grma-data
 cd python
 python3 -m venv .venv
